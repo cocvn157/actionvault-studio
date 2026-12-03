@@ -1,0 +1,103 @@
+{
+  "profileVersion": "0.3",
+  "name": "ActionVault Studio",
+  "origin": "https://cocvn157.github.io/actionvault-studio",
+  "networkUrl": "./actionvault.network.json",
+  "frontAgent": "actionvault_action_router",
+  "cors": {
+    "allowOrigin": "*",
+    "allowMethods": ["GET", "HEAD", "OPTIONS"],
+    "allowHeaders": ["Content-Type", "X-OpenAgentic-Profile"]
+  },
+  "siteActionBoundaries": {
+    "strictJsonSchema": true,
+    "rejectUnknownFields": true,
+    "twoPhaseCommitForIrreversible": true,
+    "idempotencyReplayShield": true,
+    "crossSiteIrreversibleRequiresLocalProxyEnvelope": true
+  },
+  "siteActions": [
+    {
+      "name": "commit_flight_rebooking",
+      "purpose": "Rebook a confirmed passenger itinerary to a new flight segment and charge the fare difference.",
+      "effectClassification": "irreversible_commit",
+      "originScope": "local_origin",
+      "requiresHumanConfirmation": true,
+      "requiresIdempotencyKey": true,
+      "rollbackSupported": false,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pnrCode", "targetFlight", "cabinClass", "maxFareDeltaUsd", "passengerReference"],
+        "properties": {
+          "pnrCode": { "type": "string", "pattern": "^PNR-[0-9]{4}-[A-Z]{3}$" },
+          "targetFlight": { "type": "string", "pattern": "^[A-Z]{2}[0-9]{3,4}$" },
+          "cabinClass": { "type": "string", "enum": ["economy", "premium_economy", "business"] },
+          "maxFareDeltaUsd": { "type": "number", "minimum": 0, "maximum": 2500 },
+          "passengerReference": { "type": "string", "pattern": "^PAX-[A-Z0-9]{4,8}$" }
+        }
+      }
+    },
+    {
+      "name": "upsert_vendor_invoice",
+      "purpose": "Register or idempotently synchronize a payable vendor invoice ledger entry.",
+      "effectClassification": "idempotent_write",
+      "originScope": "cross_site_mediated",
+      "requiresHumanConfirmation": false,
+      "requiresIdempotencyKey": true,
+      "rollbackSupported": true,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["invoiceId", "vendorCode", "amountUsd", "currency", "costCenter"],
+        "properties": {
+          "invoiceId": { "type": "string", "pattern": "^INV-202[5-7]-[0-9]{4}$" },
+          "vendorCode": { "type": "string", "pattern": "^[A-Z0-9-]{4,24}$" },
+          "amountUsd": { "type": "number", "minimum": 1, "maximum": 100000 },
+          "currency": { "type": "string", "enum": ["USD", "EUR", "GBP"] },
+          "costCenter": { "type": "string", "enum": ["CC-INFRA", "CC-LOGISTICS", "CC-TRAVEL", "CC-OPS"] }
+        }
+      }
+    },
+    {
+      "name": "query_warehouse_inventory",
+      "purpose": "Read regional fulfillment stock counts without mutating inventory reservations.",
+      "effectClassification": "read_only",
+      "originScope": "cross_site_mediated",
+      "requiresHumanConfirmation": false,
+      "requiresIdempotencyKey": false,
+      "rollbackSupported": false,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sku", "warehouseRegion", "maxResults"],
+        "properties": {
+          "sku": { "type": "string", "pattern": "^[A-Z0-9-]{4,16}$" },
+          "warehouseRegion": { "type": "string", "enum": ["us-west-2", "us-east-1", "eu-central-1", "ap-southeast-1"] },
+          "maxResults": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "includePricing": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "authorize_wire_disbursement",
+      "purpose": "Release an irrevocable treasury wire transfer after two-phase human approval.",
+      "effectClassification": "irreversible_commit",
+      "originScope": "local_origin",
+      "requiresHumanConfirmation": true,
+      "requiresIdempotencyKey": true,
+      "rollbackSupported": false,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["beneficiaryId", "amountUsd", "currency", "settlementRail"],
+        "properties": {
+          "beneficiaryId": { "type": "string", "pattern": "^BEN-[0-9]{4}$" },
+          "amountUsd": { "type": "number", "minimum": 10, "maximum": 50000 },
+          "currency": { "type": "string", "enum": ["USD", "EUR"] },
+          "settlementRail": { "type": "string", "enum": ["FEDWIRE", "SWIFT", "SEPA_INSTANT"] }
+        }
+      }
+    }
+  ]
+}

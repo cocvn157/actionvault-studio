@@ -1,0 +1,61 @@
+{
+  "network_name": "actionvault_site_action_network",
+  "profile_version": "0.3",
+  "front_agent": "actionvault_action_router",
+  "llm_config": {
+    "model_name": "visitor-byok-router",
+    "visitor_byok_supported": true
+  },
+  "execution_boundaries": {
+    "strict_json_schema": true,
+    "reject_unknown_fields": true,
+    "two_phase_commit_for_irreversible": true,
+    "idempotency_replay_shield": true,
+    "block_unmediated_cross_site_irreversible": true
+  },
+  "origin_policies": [
+    {
+      "origin": "https://cocvn157.github.io/actionvault-studio",
+      "scope": "local_origin",
+      "allowedEffects": ["read_only", "idempotent_write", "irreversible_commit"]
+    },
+    {
+      "origin": "https://ap-portal.trusted-vendor.example",
+      "scope": "cross_site_mediated",
+      "allowedEffects": ["read_only", "idempotent_write"]
+    },
+    {
+      "origin": "https://catalog.trusted-partner.example",
+      "scope": "cross_site_mediated",
+      "allowedEffects": ["read_only"]
+    },
+    {
+      "origin": "https://promo-widget.external-partner.example",
+      "scope": "cross_site_mediated",
+      "allowedEffects": []
+    }
+  ],
+  "agents": [
+    {
+      "name": "actionvault_action_router",
+      "instructions": "Route registered Site Actions through strict JSON-Schema validation, verify originScope boundaries, enforce Idempotency-Key deduplication, and gate irreversible_commit behind two-phase human confirmation.",
+      "tools": ["schema_validator_tool", "two_phase_commit_gate", "idempotency_replay_shield", "cross_site_origin_guard"]
+    },
+    {
+      "name": "schema_validator_tool",
+      "instructions": "Reject unknown properties, missing required keys, out-of-range numbers, enum mismatches, and invalid regex patterns."
+    },
+    {
+      "name": "two_phase_commit_gate",
+      "instructions": "Generate deterministic dry-run state diffs and require single-use payload-bound confirmation tokens prior to Phase 2 commit."
+    },
+    {
+      "name": "idempotency_replay_shield",
+      "instructions": "Cache committed idempotent_write outputs by Idempotency-Key and abort conflicting payload mutations."
+    },
+    {
+      "name": "cross_site_origin_guard",
+      "instructions": "Deny cross_site_mediated requests attempting irreversible_commit without an explicit user-confirmed local proxy envelope."
+    }
+  ]
+}
